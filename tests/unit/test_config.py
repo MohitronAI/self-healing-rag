@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from typing import cast
 
 import pytest
 from pydantic import ValidationError
 
-from self_healing_rag.config import Settings, get_settings
+from self_healing_rag.config import LogLevel, Settings, get_settings
 
 
 @pytest.fixture(autouse=True)
@@ -19,13 +20,17 @@ def clear_settings_cache() -> Iterator[None]:
     get_settings.cache_clear()
 
 
+def _clear_settings_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Remove all Settings-related environment variables."""
+
+    for name in ("APP_ENV", "LOG_LEVEL", "MAX_ATTEMPTS", "MIN_RELEVANT_CHUNKS"):
+        monkeypatch.delenv(name, raising=False)
+
+
 def test_defaults_load_correctly(monkeypatch: pytest.MonkeyPatch) -> None:
     """Settings should load with documented defaults."""
 
-    monkeypatch.delenv("APP_ENV", raising=False)
-    monkeypatch.delenv("LOG_LEVEL", raising=False)
-    monkeypatch.delenv("MAX_ATTEMPTS", raising=False)
-    monkeypatch.delenv("MIN_RELEVANT_CHUNKS", raising=False)
+    _clear_settings_env(monkeypatch)
 
     settings = Settings(_env_file=None)
 
@@ -38,17 +43,51 @@ def test_defaults_load_correctly(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_env_overrides_work(monkeypatch: pytest.MonkeyPatch) -> None:
     """Environment variables should override defaults."""
 
+    _clear_settings_env(monkeypatch)
     monkeypatch.setenv("APP_ENV", "test")
     monkeypatch.setenv("LOG_LEVEL", "DEBUG")
     monkeypatch.setenv("MAX_ATTEMPTS", "5")
     monkeypatch.setenv("MIN_RELEVANT_CHUNKS", "4")
 
-    settings = get_settings()
+    settings = Settings(_env_file=None)
 
     assert settings.app_env == "test"
     assert settings.log_level == "DEBUG"
     assert settings.max_attempts == 5
     assert settings.min_relevant_chunks == 4
+
+
+def test_get_settings_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:
+    """get_settings returns the same object until its cache is cleared."""
+
+    _clear_settings_env(monkeypatch)
+    monkeypatch.setenv("APP_ENV", "test")
+
+    first = get_settings()
+    second = get_settings()
+    assert first is second
+
+    get_settings.cache_clear()
+    third = get_settings()
+    assert third is not first
+    assert third.app_env == "test"
+
+
+def test_lowercase_log_level_is_normalized(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Lowercase log levels should be accepted and normalised to uppercase."""
+
+    _clear_settings_env(monkeypatch)
+    settings = Settings(log_level=cast(LogLevel, "debug"), _env_file=None)
+    assert settings.log_level == "DEBUG"
+
+
+def test_invalid_log_level_raises_validation_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Unknown log levels should fail validation."""
+
+    _clear_settings_env(monkeypatch)
+
+    with pytest.raises(ValidationError):
+        Settings(log_level=cast(LogLevel, "VERBOSE"), _env_file=None)
 
 
 @pytest.mark.parametrize("value", ["0", "9"])
@@ -57,8 +96,8 @@ def test_invalid_max_attempts_raises_validation_error(
 ) -> None:
     """max_attempts outside the allowed range should fail validation."""
 
+    _clear_settings_env(monkeypatch)
     monkeypatch.setenv("MAX_ATTEMPTS", value)
-    monkeypatch.delenv("MIN_RELEVANT_CHUNKS", raising=False)
 
     with pytest.raises(ValidationError):
         Settings(_env_file=None)
@@ -69,6 +108,7 @@ def test_invalid_min_relevant_chunks_raises_validation_error(
 ) -> None:
     """min_relevant_chunks below 1 should fail validation."""
 
+    _clear_settings_env(monkeypatch)
     monkeypatch.setenv("MIN_RELEVANT_CHUNKS", "0")
 
     with pytest.raises(ValidationError):
