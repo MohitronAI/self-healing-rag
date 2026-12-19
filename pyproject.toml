@@ -9,7 +9,7 @@ description = "A self-healing retrieval-augmented generation system built with L
 readme = "README.md"
 requires-python = ">=3.11"
 license = { file = "LICENSE" }
-authors = [{ name = "YOUR NAME" }]
+authors = [{ name = "Mohit Nagarkar" }]
 dependencies = [
   "pydantic>=2.7",
   "pydantic-settings>=2.3",
