@@ -29,8 +29,7 @@ def setup_logging(settings: Settings | None = None) -> None:
     """Configure root logging with a single-line JSON-style formatter."""
 
     resolved_settings = settings or get_settings()
-    level_name = resolved_settings.log_level.upper()
-    level = getattr(logging, level_name, logging.INFO)
+    level = logging.getLevelNamesMapping()[resolved_settings.log_level]
 
     root_logger = logging.getLogger()
     root_logger.setLevel(level)
@@ -42,5 +41,5 @@ def setup_logging(settings: Settings | None = None) -> None:
     root_logger.handlers.clear()
     root_logger.addHandler(handler)
 
-    # Ensure common library loggers do not emit below the configured level.
+    # Route warnings through the logging system.
     logging.captureWarnings(True)
