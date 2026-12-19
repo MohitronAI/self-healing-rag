@@ -1,0 +1,25 @@
+.PHONY: install lint format typecheck test check clean
+
+install:
+	uv sync --group dev
+	uv run pre-commit install
+
+lint:
+	uv run ruff check .
+
+format:
+	uv run ruff format .
+	uv run ruff check --fix .
+
+typecheck:
+	uv run mypy src
+
+test:
+	uv run pytest
+
+check: lint typecheck test
+
+clean:
+	rm -rf .pytest_cache .mypy_cache .ruff_cache .coverage htmlcov dist build
+	find . -type d -name "__pycache__" -prune -exec rm -rf {} +
+	find . -type f -name "*.pyc" -delete
