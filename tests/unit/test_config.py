@@ -90,6 +90,15 @@ def test_invalid_log_level_raises_validation_error(monkeypatch: pytest.MonkeyPat
         Settings(log_level=cast(LogLevel, "VERBOSE"), _env_file=None)
 
 
+def test_non_string_log_level_is_not_uppercased(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Non-string log_level values bypass uppercasing and fail validation."""
+
+    _clear_settings_env(monkeypatch)
+
+    with pytest.raises(ValidationError):
+        Settings.model_validate({"log_level": 123})
+
+
 @pytest.mark.parametrize("value", ["0", "9"])
 def test_invalid_max_attempts_raises_validation_error(
     monkeypatch: pytest.MonkeyPatch, value: str
