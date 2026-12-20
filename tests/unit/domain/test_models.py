@@ -44,10 +44,14 @@ def test_chunk_validation_and_round_trip() -> None:
         Chunk(id="c2", text="", source="doc.md", idx=0)
     with pytest.raises(ValidationError):
         Chunk(id="c3", text="x", source="doc.md", idx=-1)
+    with pytest.raises(ValidationError):
+        Chunk(id="", text="x", source="doc.md", idx=0)
+    with pytest.raises(ValidationError):
+        Chunk(id="c4", text="x", source="", idx=0)
 
 
 def test_chunk_grade_and_batch_validation() -> None:
-    """GradeBatch rejects duplicate chunk IDs."""
+    """GradeBatch rejects duplicate chunk IDs and truncates long reasons."""
 
     grades = GradeBatch(
         grades=[
@@ -65,8 +69,13 @@ def test_chunk_grade_and_batch_validation() -> None:
             ]
         )
 
-    with pytest.raises(ValidationError):
-        ChunkGrade(chunk_id="c1", label=GradeLabel.RELEVANT, reason="x" * 301)
+    long_reason = "  " + ("r" * 1000) + "  "
+    truncated = ChunkGrade(chunk_id="c1", label=GradeLabel.RELEVANT, reason=long_reason)
+    assert truncated.reason == "r" * 300
+    assert len(truncated.reason) == 300
+
+    short = ChunkGrade(chunk_id="c2", label=GradeLabel.PARTIAL, reason="  short reason  ")
+    assert short.reason == "short reason"
 
 
 def test_diagnosis_validation_and_round_trip() -> None:
@@ -144,18 +153,6 @@ def test_query_plan_history_and_run_record() -> None:
 
     with pytest.raises(ValidationError):
         RunRecord(
-            request_id="r3",
-            question="Q",
-            status=RunStatus.REFUSED,
-            answer="",
-            citations=[],
-            attempts=0,
-            strategies_tried=[RetrievalStrategy.VECTOR],
-            diagnoses=[],
-        )
-
-    with pytest.raises(ValidationError):
-        RunRecord(
             request_id="r4",
             question="Q",
             status=RunStatus.REFUSED,
@@ -166,6 +163,77 @@ def test_query_plan_history_and_run_record() -> None:
             diagnoses=[],
             latency_s=-0.1,
         )
+
+
+def test_run_record_attempt_semantics() -> None:
+    """RunRecord enforces attempt/strategy semantics and answered answer rule."""
+
+    # First-try success: one retrieval, no repairs.
+    first_try = RunRecord(
+        request_id="r-first",
+        question="Q",
+        status=RunStatus.ANSWERED,
+        answer="A",
+        citations=["c1"],
+        attempts=0,
+        strategies_tried=[RetrievalStrategy.VECTOR],
+        diagnoses=[],
+    )
+    assert first_try.attempts == 0
+    assert len(first_try.strategies_tried) == 1
+
+    # attempts=0 with two strategies is invalid (second retrieval needs a repair attempt).
+    with pytest.raises(ValidationError, match="strategies_tried"):
+        RunRecord(
+            request_id="r-bad",
+            question="Q",
+            status=RunStatus.REFUSED,
+            answer="No evidence.",
+            citations=[],
+            attempts=0,
+            strategies_tried=[RetrievalStrategy.VECTOR, RetrievalStrategy.HYBRID],
+            diagnoses=[FailureType.LEXICAL_MISS],
+        )
+
+    # Two regenerations but no retrieval repair: attempts increase, strategies do not.
+    regenerated = RunRecord(
+        request_id="r-regen",
+        question="Q",
+        status=RunStatus.ANSWERED,
+        answer="A",
+        citations=["c1"],
+        attempts=2,
+        strategies_tried=[RetrievalStrategy.VECTOR],
+        diagnoses=[],
+    )
+    assert regenerated.attempts == 2
+    assert len(regenerated.strategies_tried) == 1
+
+    # ANSWERED requires a non-empty answer.
+    with pytest.raises(ValidationError, match="answer"):
+        RunRecord(
+            request_id="r-empty",
+            question="Q",
+            status=RunStatus.ANSWERED,
+            answer="   ",
+            citations=[],
+            attempts=0,
+            strategies_tried=[RetrievalStrategy.VECTOR],
+            diagnoses=[],
+        )
+
+    # REFUSED may carry an explanatory answer.
+    refused = RunRecord(
+        request_id="r-refused",
+        question="Q",
+        status=RunStatus.REFUSED,
+        answer="I cannot answer from the available corpus.",
+        citations=[],
+        attempts=1,
+        strategies_tried=[RetrievalStrategy.VECTOR],
+        diagnoses=[FailureType.KNOWLEDGE_GAP],
+    )
+    assert refused.status is RunStatus.REFUSED
 
 
 def test_models_forbid_extra_and_are_frozen() -> None:

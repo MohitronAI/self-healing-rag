@@ -18,9 +18,9 @@ class Chunk(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    id: str
+    id: str = Field(min_length=1)
     text: str = Field(min_length=1)
-    source: str
+    source: str = Field(min_length=1)
     section: str | None = None
     version: str | None = None
     audience: str | None = None
@@ -35,7 +35,16 @@ class ChunkGrade(BaseModel):
 
     chunk_id: str
     label: GradeLabel
-    reason: str = Field(max_length=300)
+    reason: str
+
+    @field_validator("reason", mode="before")
+    @classmethod
+    def normalize_reason(cls, value: object) -> object:
+        """Strip and truncate reason text to 300 characters."""
+
+        if isinstance(value, str):
+            return value.strip()[:300]
+        return value
 
 
 class GradeBatch(BaseModel):
@@ -136,8 +145,17 @@ class RunRecord(BaseModel):
 
     @model_validator(mode="after")
     def validate_consistency(self) -> RunRecord:
-        """Validate basic internal consistency."""
+        """Validate basic internal consistency.
 
-        if self.attempts < len(self.strategies_tried):
-            raise ValueError("attempts cannot be less than strategies_tried length")
+        Attempts count repairs and regenerations; the first retrieval is not an attempt.
+        strategies_tried lists every retrieval, including the first.
+        """
+
+        if len(self.strategies_tried) > self.attempts + 1:
+            raise ValueError(
+                "strategies_tried length cannot exceed attempts + 1 "
+                "(first retrieval is not an attempt)"
+            )
+        if self.status is RunStatus.ANSWERED and not self.answer.strip():
+            raise ValueError("answer must be non-empty when status is ANSWERED")
         return self
