@@ -12,7 +12,7 @@ format:
 	uv run ruff check --fix .
 
 typecheck:
-	uv run mypy src
+	uv run mypy src tests
 
 test:
 	uv run pytest
@@ -21,5 +21,5 @@ check: lint typecheck test
 
 clean:
 	rm -rf .pytest_cache .mypy_cache .ruff_cache .coverage htmlcov dist build
-	find . -type d -name "__pycache__" -prune -exec rm -rf {} +
-	find . -type f -name "*.pyc" -delete
+	find . -type d -name "__pycache__" -not -path "./.venv/*" -prune -exec rm -rf {} +
+	find . -type f -name "*.pyc" -not -path "./.venv/*" -delete

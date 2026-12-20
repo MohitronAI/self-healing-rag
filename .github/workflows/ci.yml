@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,7 +15,7 @@ concurrency:
 
 jobs:
   checks:
-    name: Lint, typecheck, and test
+    name: checks
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -41,7 +42,7 @@ jobs:
         run: uv run ruff format --check .
 
       - name: Mypy
-        run: uv run mypy src
+        run: uv run mypy src tests
 
       - name: Pytest
         run: uv run pytest

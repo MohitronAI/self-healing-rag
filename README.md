@@ -1,6 +1,6 @@
 # self-healing-rag
 
-[![CI](https://github.com/GITHUB_USER/REPO/actions/workflows/ci.yml/badge.svg)](https://github.com/GITHUB_USER/REPO/actions/workflows/ci.yml)
+[![CI](https://github.com/MohitronAI/self-healing-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/MohitronAI/self-healing-rag/actions/workflows/ci.yml)
 
 Self-Healing RAG is a retrieval-augmented generation system built with LangGraph. It grades its own retrieval and answers, diagnoses one of seven failure types (AMBIGUOUS_QUERY, LEXICAL_MISS, MULTI_HOP, NEAR_MISS, CHUNK_FRAGMENT, KNOWLEDGE_GAP, HALLUCINATION), applies a targeted repair, and refuses honestly when the knowledge is missing.
 
