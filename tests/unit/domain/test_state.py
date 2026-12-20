@@ -15,10 +15,12 @@ def test_initial_state_returns_expected_keys() -> None:
         "attempts": 0,
         "max_attempts": 3,
         "history": [],
+        "citations": [],
         "unsupported_claims": [],
         "filters": {},
         "sub_questions": [],
         "expand_neighbours": False,
+        "diagnoses": [],
     }
 
 

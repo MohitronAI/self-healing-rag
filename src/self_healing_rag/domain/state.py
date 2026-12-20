@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TypedDict
 
-from self_healing_rag.domain.enums import QueryType, RetrievalStrategy, RunStatus
+from self_healing_rag.domain.enums import FailureType, QueryType, RetrievalStrategy, RunStatus
 from self_healing_rag.domain.models import Chunk, ChunkGrade, Diagnosis, HistoryEntry
 
 
@@ -22,10 +22,12 @@ class RAGState(TypedDict, total=False):
     grades: list[ChunkGrade]
     diagnosis: Diagnosis
     answer: str
+    citations: list[str]
     unsupported_claims: list[str]
     attempts: int
     max_attempts: int
     history: list[HistoryEntry]
+    diagnoses: list[FailureType]
     status: RunStatus
 
 
@@ -43,8 +45,10 @@ def initial_state(question: str, max_attempts: int) -> RAGState:
         "attempts": 0,
         "max_attempts": max_attempts,
         "history": [],
+        "citations": [],
         "unsupported_claims": [],
         "filters": {},
         "sub_questions": [],
         "expand_neighbours": False,
+        "diagnoses": [],
     }

@@ -45,10 +45,18 @@ The LangGraph flow passes a typed `RAGState` (`TypedDict`, `total=False`) betwee
 - `grades`: per-chunk `ChunkGrade` results.
 - `diagnosis`: diagnosed retrieval `Diagnosis` (never `HALLUCINATION`).
 - `answer`: generated answer text.
+- `citations`: chunk/source identifiers supporting the answer.
 - `unsupported_claims`: claim texts found unsupported by verification.
 - `attempts`: number of retrieval/repair attempts completed.
 - `max_attempts`: maximum allowed attempts.
 - `history`: list of `HistoryEntry` attempt summaries.
+- `diagnoses`: failure labels diagnosed during the run.
 - `status`: run status (`answered`, `refused`, `clarify`).
+
+### Counting semantics
+
+- `attempts` counts repairs and regenerations. The first retrieval is not an attempt.
+- `strategies_tried` lists every retrieval strategy used, including the first retrieval.
+- Therefore `len(strategies_tried)` must be <= `attempts + 1`. A first-try success is valid with `attempts == 0` and one strategy.
 
 Details on the LangGraph flow, repair strategies, and evaluation will be added in later steps.
