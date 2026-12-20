@@ -77,6 +77,9 @@ def test_chunk_grade_and_batch_validation() -> None:
     short = ChunkGrade(chunk_id="c2", label=GradeLabel.PARTIAL, reason="  short reason  ")
     assert short.reason == "short reason"
 
+    with pytest.raises(ValidationError):
+        ChunkGrade(chunk_id="c3", label=GradeLabel.RELEVANT, reason=123)  # type: ignore[arg-type]
+
 
 def test_diagnosis_validation_and_round_trip() -> None:
     """Diagnosis accepts retrieval failures and rejects hallucination."""
